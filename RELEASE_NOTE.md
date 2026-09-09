@@ -1,26 +1,18 @@
-# SNU Edge v0.6.2
+# SNU Edge 0.6.3
 
-SNU Edge 0.6.2 aligns its Hangul baseline geometry with the current SNU font
-family while preserving the established optical size and horizontal rhythm.
+This release addresses missing or distorted text reported when printing from
+Pages on macOS Tahoe to an HP Color LaserJet Pro M281fdw. Final OTF export now
+rounds CFF outline and hint coordinates to integers after all transformations.
+The observed failure pattern matches fractional coordinates; confirmation on
+the physical printer remains pending.
 
-## Hangul geometry
+- Require fontTools 4.64+ (before version 5) and use the installation selected
+  by `PYTHON` inside FontForge, preserving the existing effective kerning.
+- Check every generated glyph for integer coordinates before packaging.
+- Preserve glyph coverage, advance widths, and GSUB features; recalculate
+  italic CJK collision guards from the rounded outlines.
 
-- Every encoded Hangul syllable and Hangul Jamo receives a `+19.386` unit
-  vertical shift.
-- The adjustment is the reviewed Original:Appendard `2:1` baseline fit with
-  full optical-size restoration.
-- Hangul outline scale, width, and advance remain unchanged.
-- Han, kana, Bopomofo, CJK punctuation, Montserrat Latin, figures, kerning,
-  weight assignments, and native italic outlines remain unchanged.
-- Automated tests cover the Hangul ranges and ensure the adjustment does not
-  extend to unrelated CJK or Latin glyphs.
+Validated all 16 OTFs, the 43-test suite, and 144,512 HarfBuzz pair/mark
+comparisons against the previous release.
 
-## Distribution
-
-The release asset is `SNUEdge-0.6.2.zip`. Its flat archive root contains 16
-static OTF files plus `LICENSE.txt`, `LICENSE-Montserrat.txt`, and
-`LICENSE-NanumSquare.txt`. Proofs, source fonts, and project files are not
-included.
-
-Every font reports `Version 0.6.2` in OpenType name ID 5 and `0.602` in
-`head.fontRevision`.
+`SNUEdge-0.6.3.zip` contains 16 OTFs and the font licenses.

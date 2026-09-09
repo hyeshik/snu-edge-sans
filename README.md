@@ -10,10 +10,20 @@ italic OTF instances. Italic styles use Montserrat true italics while keeping
 NanumSquare CJK glyphs upright. Synthetic intermediate weight steps are applied
 only to the NanumSquare CJK glyphs.
 
+## Printing compatibility
+
+Final OTF export uses FontForge's `round` flag to write integer CFF outline
+and hint operands after all geometry transformations. Fractional operands
+correlate with missing or distorted text reported from Pages on macOS Tahoe
+to an HP Color LaserJet Pro M281fdw. Integer export avoids that representation;
+confirmation on that physical printer is still required. Advance widths and
+the design transforms remain as specified. Built-font regression tests scan
+every glyph for fractional coordinates.
+
 ## Requirements
 
 - FontForge with Python scripting support
-- fontTools for OpenType inspection and the italic Latin-to-Hangul GPOS guard
+- fontTools 4.64 or newer (before version 5) for OpenType instancing and inspection
 - freetype-py, NumPy, Pillow, and uharfbuzz for the raster audits
 - Python 3.10 or newer
 - `make` for the convenience commands
@@ -38,6 +48,12 @@ The first build downloads the NanumSquare archive from NAVER and the pinned
 Montserrat 9.000 variable fonts plus OFL license from Google Fonts. SHA-256
 verification is required for every Montserrat input. Cached sources live under
 `vendor/`, and the generated OTF files are written to `instance_otf/`.
+
+The build passes the fontTools installation selected by `PYTHON` to FontForge.
+Use a Python interpreter with the same major/minor version as FontForge embeds.
+This keeps variable-font GPOS instancing consistent with the installed
+requirements; the system fontTools 4.46 package produced different effective
+kerning in the print-compatibility rebuild.
 
 Run the tests:
 
@@ -225,7 +241,7 @@ weight sources:
 
 This produces 16 OTF files in total.
 
-Every font reports version `0.6.2` in its OpenType name records and `0.602` in
+Every font reports version `0.6.3` in its OpenType name records and `0.603` in
 the numeric `head.fontRevision` field.
 
 ## Build Details
@@ -316,16 +332,16 @@ make distribution SOURCE_DIR=path/to/NanumSquare/fonts BUILD_FLAGS=--no-download
 The repository includes a GitHub Actions workflow at
 `.github/workflows/build-package.yml`. It runs on pushes, pull requests, tag
 pushes matching `v*`, and manual dispatches. The workflow installs FontForge,
-runs the unit tests, builds all 16 OTF files, creates `dist/SNUEdge-0.6.2.zip`,
+runs the unit tests, builds all 16 OTF files, creates `dist/SNUEdge-0.6.3.zip`,
 verifies the package, and uploads it as a workflow artifact. When the workflow
 is triggered by a tag matching `v*`, it also publishes a GitHub Release and
-attaches `SNUEdge-0.6.2.zip` as a release asset.
+attaches `SNUEdge-0.6.3.zip` as a release asset.
 
 Create and push a release tag:
 
 ```sh
-git tag v0.6.2
-git push origin v0.6.2
+git tag v0.6.3
+git push origin v0.6.3
 ```
 
 Reusing an existing release tag is intentionally treated as an error. Use a new

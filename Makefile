@@ -26,7 +26,8 @@ APPENDARD_DIR ?= ../snu-appendard/dist/otf
 .PHONY: build montserrat v1-reference test verify distribution spacing-audit weight-audit mixed-script-audit proof long-proof clean
 
 build: montserrat
-	$(FONTFORGE) -lang=py -script scripts/build_snu_edge.py \
+	edge_fonttools_dir="$$( $(PYTHON) -c 'import pathlib, fontTools; print(pathlib.Path(fontTools.__file__).parent.parent)' )" && \
+	PYTHONPATH="$$edge_fonttools_dir" $(FONTFORGE) -lang=py -script scripts/build_snu_edge.py \
 		--source-url "$(SOURCE_URL)" \
 		--download-dir "$(DOWNLOAD_DIR)" \
 		--source-dir "$(SOURCE_DIR)" \
@@ -92,6 +93,7 @@ long-proof: build
 		"$(LONG_PROOF_PDF)"
 
 distribution: verify
+	$(PYTHON) -m unittest discover -s tests -p test_cff_print_coordinates.py
 	$(PYTHON) scripts/package_distribution.py \
 		--input-dir "$(OUTPUT_DIR)" \
 		--output "$(PACKAGE_ZIP)"

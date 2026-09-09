@@ -12,7 +12,7 @@ from typing import Iterable, Iterator, NamedTuple
 
 FAMILY_NAME = "SNU Edge"
 POSTSCRIPT_FAMILY_NAME = "SNUEdge"
-VERSION = "0.6.2"
+VERSION = "0.6.3"
 DEFAULT_SOURCE_ZIP_URL = (
     "https://campaign.naver.com/nanumsquare_neo/download/NaverNanumSquare.zip"
 )
@@ -841,7 +841,8 @@ def build_variant(
             with suppress_c_stderr(quiet):
                 validation_state = font.validate()
             with suppress_c_stderr(quiet):
-                font.generate(str(raw_output_path))
+                # Round only at final export for CFF printer compatibility.
+                font.generate(str(raw_output_path), flags=("opentype", "round"))
         finally:
             font.close()
 
