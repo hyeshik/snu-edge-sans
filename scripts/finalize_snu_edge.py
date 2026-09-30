@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
@@ -233,6 +234,47 @@ def kern_lookup_indices(font: TTFont) -> set[int]:
     }
 
 
+def restore_montserrat_kerning(font: TTFont, source: TTFont) -> None:
+    """Import native kerning after the final FontForge layout round-trip.
+
+    FontForge corrupts the large Montserrat PairPos class coverage on export
+    and drops GDEF mark filtering sets when merging. Keep its transformed mark
+    anchors, but restore the original kern lookups and their feature routing.
+    The pinned source must retain its lookup/feature slots through the merge.
+    """
+    original = source["GPOS"].table
+    merged = font["GPOS"].table
+    signature = lambda table: [
+        (record.FeatureTag, sorted(record.Feature.LookupListIndex))
+        for record in table.FeatureList.FeatureRecord
+    ]
+    if (
+        signature(original) != signature(merged)
+        or len(original.LookupList.Lookup) != len(merged.LookupList.Lookup)
+    ):
+        raise ValueError("Montserrat GPOS lookup/feature slots changed during merging")
+    missing = set(source.getGlyphOrder()) - set(font.getGlyphOrder())
+    if missing:
+        raise ValueError("Missing Montserrat glyphs: " + ", ".join(sorted(missing)))
+
+    glyph_ids = font.getReverseGlyphMap()
+    for index in kern_lookup_indices(source):
+        lookup = deepcopy(original.LookupList.Lookup[index])
+        for subtable in pair_position_subtables(lookup):
+            remap_pair_position_subtable(subtable, {}, glyph_ids)
+        merged.LookupList.Lookup[index] = lookup
+    merged.ScriptList = deepcopy(original.ScriptList)
+    merged.FeatureList = deepcopy(original.FeatureList)
+
+    # GPOS kerning, mkmk, and GSUB all refer to these same source set indices.
+    # Preserve the merged GDEF's transformed carets and glyph classifications.
+    gdef = font["GDEF"].table
+    gdef.MarkGlyphSetsDef = deepcopy(source["GDEF"].table.MarkGlyphSetsDef)
+    for coverage in gdef.MarkGlyphSetsDef.Coverage:
+        remap_coverage(coverage, {}, glyph_ids)
+    gdef.Version = max(gdef.Version, 0x00010002)
+
+
 def scale_gpos_kerning(font: TTFont, factor: float) -> tuple[int, int]:
     indices = kern_lookup_indices(font)
     if not indices:
@@ -267,11 +309,14 @@ def finalize_font(
     input_path: Path,
     output_path: Path,
     *,
+    montserrat_instance: Path,
     italic: bool,
     kern_scale: float = DEFAULT_KERN_SCALE,
     revision: float | None = None,
 ) -> tuple[int, int, int, GuardStats | None]:
     font = TTFont(input_path)
+    with TTFont(montserrat_instance) as source:
+        restore_montserrat_kerning(font, source)
     promote_tabular_figures(font)
     lookup_count, gpos_values = scale_gpos_kerning(font, kern_scale)
     legacy_pairs = scale_legacy_kerning(font, kern_scale)
@@ -292,6 +337,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--montserrat-instance", type=Path, required=True)
     parser.add_argument("--italic", action="store_true")
     parser.add_argument("--kern-scale", type=float, default=DEFAULT_KERN_SCALE)
     return parser
@@ -302,6 +348,7 @@ def main() -> None:
     lookup_count, gpos_values, legacy_pairs, guard_stats = finalize_font(
         args.input,
         args.output,
+        montserrat_instance=args.montserrat_instance,
         italic=args.italic,
         kern_scale=args.kern_scale,
     )

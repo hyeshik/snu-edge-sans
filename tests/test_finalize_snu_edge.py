@@ -1,8 +1,16 @@
 import importlib.util
+import io
 import pathlib
 import sys
 import unittest
+from copy import deepcopy
 from types import SimpleNamespace
+
+import uharfbuzz as hb
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.ttLib.reorderGlyphs import reorderGlyphs
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -21,7 +29,86 @@ def load_finalizer():
         sys.path.remove(scripts_dir)
 
 
+def make_kerning_font():
+    order = [".notdef", "A", "V", "T", "o", "acutecomb", "gravecomb", "dotbelowcomb"]
+    builder = FontBuilder(1000, isTTF=False)
+    builder.setupGlyphOrder(order)
+    builder.setupCharacterMap({65: "A", 86: "V", 84: "T", 111: "o",
+                               0x301: "acutecomb", 0x300: "gravecomb", 0x323: "dotbelowcomb"})
+    metrics = {name: (0 if name.endswith("comb") else 600, 0) for name in order}
+    strings = {}
+    for name in order:
+        pen = T2CharStringPen(metrics[name][0], None)
+        strings[name] = pen.getCharString()
+    builder.setupCFF("KernFixture", {"FamilyName": "Kern Fixture"}, strings, {})
+    builder.setupHorizontalMetrics(metrics)
+    builder.setupHorizontalHeader(ascent=800, descent=-200)
+    builder.setupNameTable({"familyName": "Kern Fixture", "styleName": "Regular"})
+    builder.setupOS2(sTypoAscender=800, sTypoDescender=-200)
+    builder.setupPost()
+    addOpenTypeFeaturesFromString(builder.font, """
+        @filter = [gravecomb dotbelowcomb];
+        lookup native_kern useExtension {
+            lookupflag UseMarkFilteringSet @filter;
+            pos [A T] [V o] -80;
+        } native_kern;
+        feature kern { lookup native_kern; } kern;
+        markClass acutecomb <anchor 0 0> @top;
+        feature mark { pos base A <anchor 200 700> mark @top; } mark;
+    """)
+    return builder.font
+
+
+def shaped_kerning(font, text):
+    data = io.BytesIO()
+    font.save(data)
+    hb_font = hb.Font(hb.Face(data.getvalue()))
+    widths = []
+    for kern in (False, True):
+        buffer = hb.Buffer()
+        buffer.add_str(text)
+        buffer.guess_segment_properties()
+        hb.shape(hb_font, buffer, {"kern": kern})
+        widths.append(sum(position.x_advance for position in buffer.glyph_positions))
+    return widths[1] - widths[0]
+
+
 class FinalizeSnuEdgeTests(unittest.TestCase):
+    def test_native_class_kerning_and_mark_filters_survive_merge_damage(self):
+        finalizer = load_finalizer()
+        source = make_kerning_font()
+        merged = deepcopy(source)
+        reorderGlyphs(merged, [".notdef", *reversed(source.getGlyphOrder()[1:])])
+        kern = merged["GPOS"].table.LookupList.Lookup[0].SubTable[0].ExtSubTable
+        kern.Coverage.glyphs = ["T"]
+        gdef = merged["GDEF"].table
+        gdef.Version = 0x00010000
+        del gdef.MarkGlyphSetsDef
+        mark = merged["GPOS"].table.LookupList.Lookup[1].SubTable[0]
+        mark.BaseArray.BaseRecord[0].BaseAnchor[0].XCoordinate = 350
+
+        self.assertEqual(shaped_kerning(merged, "AV"), 0)
+        finalizer.restore_montserrat_kerning(merged, source)
+        for text in ("AV", "To", "A\u0301V"):
+            with self.subTest(text=text):
+                self.assertEqual(shaped_kerning(merged, text), -80)
+        self.assertEqual(mark.BaseArray.BaseRecord[0].BaseAnchor[0].XCoordinate, 350)
+        for coverage in gdef.MarkGlyphSetsDef.Coverage:
+            ids = [merged.getGlyphID(name) for name in coverage.glyphs]
+            self.assertEqual(ids, sorted(ids))
+
+        finalizer.scale_gpos_kerning(merged, finalizer.DEFAULT_KERN_SCALE)
+        self.assertEqual(shaped_kerning(merged, "AV"), -65)
+        self.assertEqual(shaped_kerning(source, "AV"), -80)
+
+    def test_native_kerning_rejects_changed_lookup_slots(self):
+        finalizer = load_finalizer()
+        source = make_kerning_font()
+        merged = deepcopy(source)
+        merged["GPOS"].table.FeatureList.FeatureRecord[0].Feature.LookupListIndex = [1]
+        with self.assertRaisesRegex(ValueError, "lookup/feature slots"):
+            finalizer.restore_montserrat_kerning(merged, source)
+
     def test_default_kern_scale_matches_width_times_q(self):
         finalizer = load_finalizer()
 

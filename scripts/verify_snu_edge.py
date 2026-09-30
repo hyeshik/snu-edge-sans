@@ -157,6 +157,17 @@ def shape_run(path: Path, text: str, features: dict[str, bool]):
     ]
 
 
+def verify_native_kerning(path: Path) -> None:
+    # A kern feature can exist while its large PairPos coverage is missing.
+    # Exercise shaping so a FontForge layout round-trip cannot hide that loss.
+    for text in ("AV", "To", "WA", "Yo", "LT", "PA"):
+        unkerned = shape_run(path, text, {"kern": False})
+        kerned = shape_run(path, text, {"kern": True})
+        delta = sum(row[1] for row in kerned) - sum(row[1] for row in unkerned)
+        if delta >= 0:
+            raise ValueError(f"{path}: missing native kerning for {text!r}: {delta}")
+
+
 def verify_figure_styles(path: Path, font: TTFont) -> None:
     metrics = font["hmtx"].metrics
     tabular_lining = [metrics[name][0] for name in FIGURE_NAMES]
@@ -354,6 +365,7 @@ def verify_font(
         raise ValueError(f"{path}: upright output has a nonzero italic angle")
 
     verify_figure_styles(path, font)
+    verify_native_kerning(path)
     verify_latin_geometry(path, font, italic=italic)
     verify_hangul_fallback_policy(path, font)
 

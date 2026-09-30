@@ -188,6 +188,14 @@ kerning are scaled by `0.92 * 0.88 = 0.8096`. The original Montserrat GPOS/GSUB 
 transformed mark anchors are retained, so ligatures, combining-mark attachment,
 and native pair kerning remain available in the packaged OTFs.
 
+The finalizer imports the native `kern` lookups and GDEF mark filtering sets
+directly from the instantiated Montserrat source after FontForge merging.
+This avoids FontForge's corruption of the large class-kerning coverage during
+OTF export and loss of mark filtering sets during merging. Transformed mark
+anchors stay in place; numeral remapping, kerning scaling, the italic guard,
+and the final uniform fit run after the import. The family verifier checks
+actual HarfBuzz kerning for `AV`, `To`, `WA`, `Yo`, `LT`, and `PA` in every style.
+
 ### Numeral Spacing
 
 SNU Edge uses tabular lining figures by default. The transformed Montserrat

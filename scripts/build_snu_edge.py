@@ -850,6 +850,7 @@ def build_variant(
         kern_lookups, kern_values, legacy_pairs, guard_stats = finalize_font(
             raw_output_path,
             output_path,
+            montserrat_instance=instance_path,
             italic=italic,
             kern_scale=kern_scale,
             revision=font_revision(),
