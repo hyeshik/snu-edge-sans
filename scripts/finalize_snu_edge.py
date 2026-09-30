@@ -7,6 +7,7 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 
 from add_italic_cjk_guard import GuardStats, append_guard_lookup
+from vertical_fit import apply_vertical_fit
 
 
 DEFAULT_KERN_SCALE = 0.92 * 0.88
@@ -281,6 +282,7 @@ def finalize_font(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     font.save(output_path)
     font.close()
+    apply_vertical_fit(output_path)
     return lookup_count, gpos_values, legacy_pairs, guard_stats
 
 

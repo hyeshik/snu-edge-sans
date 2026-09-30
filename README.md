@@ -10,6 +10,30 @@ italic OTF instances. Italic styles use Montserrat true italics while keeping
 NanumSquare CJK glyphs upright. Synthetic intermediate weight steps are applied
 only to the NanumSquare CJK glyphs.
 
+## Vertical sizing and alignment
+
+All main SNU Edge fonts use the adopted macOS system-font fit. Family,
+PostScript, and file names retain `SNU Edge` / `SNUEdge` without a
+`Mac` suffix. The final stage runs once after the existing design transforms,
+metadata, and italic collision guard. It applies these additional transforms
+at UPM 1000; positive Y moves ink upward:
+
+| Glyph group | Uniform X/Y scale | Y shift |
+|---|---:|---:|
+| Hangul and Jamo, including their GSUB alternates | 0.945175439 | +49.421052632 |
+| Latin and all remaining glyphs | 0.970764122 | +25.239867167 |
+
+Both axes use the same factor, preserving the approved glyph aspect ratios.
+Advances, kerning, mark anchors, and hint zones follow the corresponding scale.
+The final `hhea` and `OS/2` typo metrics are **952 / −241 / 0**
+(ascender / descender / line gap), with `USE_TYPO_METRICS` enabled. Windows
+clipping bounds include all ink; cap/x-height metadata follows the transformed
+outlines. Horizontal `BASE` entries use the Roman baseline at zero. Cmap,
+GSUB substitutions, style linking, and the existing release version are kept.
+
+`scripts/vertical_fit.py` contains the final fit and is called by the
+normal build. It does not depend on another SNU repository or study files.
+
 ## Printing compatibility
 
 Final OTF export uses FontForge's `round` flag to write integer CFF outline
@@ -245,6 +269,8 @@ Every font reports version `0.6.3` in its OpenType name records and `0.603` in
 the numeric `head.fontRevision` field.
 
 ## Build Details
+
+The following design settings precede the final uniform fit described above.
 
 Default CJK geometry settings:
 
