@@ -283,10 +283,10 @@ def verify_latin_geometry(path: Path, font: TTFont, *, italic: bool) -> None:
     for component_name, composite_name in component_pairs:
         component_dimensions = glyph_dimensions(font, component_name)
         composite_dimensions = glyph_dimensions(font, composite_name)
-        # The design export and final uniform fit each round independently.
-        # Translated copies can therefore differ by two units at their extrema.
+        # The design export, base sizing, and Neo fit round independently.
+        # Translated copies can therefore differ by three units at their extrema.
         if any(
-            abs(component - composite) > 2
+            abs(component - composite) > 3
             for component, composite in zip(
                 component_dimensions,
                 composite_dimensions,

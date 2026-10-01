@@ -12,7 +12,7 @@ from typing import Iterable, Iterator, NamedTuple
 
 FAMILY_NAME = "SNU Edge"
 POSTSCRIPT_FAMILY_NAME = "SNUEdge"
-VERSION = "0.6.3"
+VERSION = "0.6.4"
 DEFAULT_SOURCE_ZIP_URL = (
     "https://campaign.naver.com/nanumsquare_neo/download/NaverNanumSquare.zip"
 )
@@ -809,7 +809,9 @@ def build_variant(
             tabular_figure_width = normalize_tabular_figure_widths(latin)
             italic_angle = latin.italicangle if italic else 0
             with suppress_c_stderr(quiet):
-                latin.generate(str(transformed_latin_path))
+                # FontForge remembers the previous export's flags. Explicitly
+                # omit rounding here; round once after the CJK/Latin merge.
+                latin.generate(str(transformed_latin_path), flags=("opentype",))
         finally:
             latin.close()
 
@@ -827,6 +829,11 @@ def build_variant(
                 synthetic_offset_width,
                 quiet,
             )
+            # Retain each weight's original spacing before the CJK design pass.
+            hangul_metrics = {
+                glyph.glyphname: (glyph.width, glyph.left_side_bearing)
+                for glyph in font.glyphs()
+            }
             cjk_adjusted = adjust_cjk_glyphs(
                 font,
                 x_scale=args.cjk_glyph_x_scale,
@@ -851,6 +858,8 @@ def build_variant(
             raw_output_path,
             output_path,
             montserrat_instance=instance_path,
+            hangul_metrics=hangul_metrics,
+            cjk_x_scale=args.cjk_glyph_x_scale,
             italic=italic,
             kern_scale=kern_scale,
             revision=font_revision(),

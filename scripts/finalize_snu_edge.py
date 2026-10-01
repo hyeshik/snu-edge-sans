@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
 from copy import deepcopy
 from pathlib import Path
 
@@ -310,6 +309,8 @@ def finalize_font(
     output_path: Path,
     *,
     montserrat_instance: Path,
+    hangul_metrics: dict[str, tuple[float, float]],
+    cjk_x_scale: float,
     italic: bool,
     kern_scale: float = DEFAULT_KERN_SCALE,
     revision: float | None = None,
@@ -320,7 +321,6 @@ def finalize_font(
     promote_tabular_figures(font)
     lookup_count, gpos_values = scale_gpos_kerning(font, kern_scale)
     legacy_pairs = scale_legacy_kerning(font, kern_scale)
-    guard_stats = append_guard_lookup(font) if italic else None
     if revision is not None:
         font["head"].fontRevision = revision
 
@@ -328,39 +328,12 @@ def finalize_font(
     font.save(output_path)
     font.close()
     apply_vertical_fit(output_path)
+    from neo_fit import apply_neo_fit
+    apply_neo_fit(output_path, hangul_metrics, cjk_x_scale)
+    # Measure the italic guard after final outline and advance adjustments.
+    guard_stats = None
+    if italic:
+        with TTFont(output_path) as font:
+            guard_stats = append_guard_lookup(font)
+            font.save(output_path)
     return lookup_count, gpos_values, legacy_pairs, guard_stats
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Scale Montserrat kerning and add the SNU Edge italic CJK guard."
-    )
-    parser.add_argument("input", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--montserrat-instance", type=Path, required=True)
-    parser.add_argument("--italic", action="store_true")
-    parser.add_argument("--kern-scale", type=float, default=DEFAULT_KERN_SCALE)
-    return parser
-
-
-def main() -> None:
-    args = build_parser().parse_args()
-    lookup_count, gpos_values, legacy_pairs, guard_stats = finalize_font(
-        args.input,
-        args.output,
-        montserrat_instance=args.montserrat_instance,
-        italic=args.italic,
-        kern_scale=args.kern_scale,
-    )
-    guard_summary = "none"
-    if guard_stats is not None:
-        guard_summary = f"{guard_stats.guard_min}..{guard_stats.guard_max}"
-    print(
-        f"{args.output}: kern_lookups={lookup_count}, "
-        f"gpos_values_scaled={gpos_values}, legacy_pairs_scaled={legacy_pairs}, "
-        f"italic_guard={guard_summary}"
-    )
-
-
-if __name__ == "__main__":
-    main()

@@ -40,6 +40,7 @@ montserrat:
 
 verify: build
 	$(PYTHON) scripts/verify_snu_edge.py --font-dir "$(OUTPUT_DIR)"
+	$(PYTHON) scripts/verify_neo_fit.py --font-dir "$(OUTPUT_DIR)"
 
 v1-reference:
 	$(FONTFORGE) -lang=py -script scripts/build_v1_reference.py \

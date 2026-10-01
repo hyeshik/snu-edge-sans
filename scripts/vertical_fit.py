@@ -1,4 +1,4 @@
-"""Final uniform Hangul/Latin sizing and macOS-compatible vertical metrics.
+"""Rounded base sizing before the final Neo-compatible spacing pass.
 
 Applied to the main family, without changing its name or release version.
 """
@@ -180,7 +180,7 @@ def _transform_vertical_outlines(plan_path):
 
 
 def apply_vertical_fit(path):
-    """Apply the adopted uniform script fit once, after all design/layout stages.
+    """Apply base script sizing after the initial design and kerning stages.
 
     Keep the main family identity and release version. The second FontForge
     export transforms CFF outlines and local hints; all other source tables

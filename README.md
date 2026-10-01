@@ -10,29 +10,62 @@ italic OTF instances. Italic styles use Montserrat true italics while keeping
 NanumSquare CJK glyphs upright. Synthetic intermediate weight steps are applied
 only to the NanumSquare CJK glyphs.
 
-## Vertical sizing and alignment
+## Neo-compatible sizing and spacing
 
-All main SNU Edge fonts use the adopted macOS system-font fit. Family,
-PostScript, and file names retain `SNU Edge` / `SNUEdge` without a
-`Mac` suffix. The final stage runs once after the existing design transforms,
-metadata, and italic collision guard. It applies these additional transforms
-at UPM 1000; positive Y moves ink upward:
+Version 0.6.4 adopts the approved SNU Edge Mac Regular 1.003 design in the
+main `SNU Edge` family. All eight weights and both postures use the same
+Regular-derived size and advance policy, with their existing weight-specific
+outlines and native Montserrat italics. Regular reproduces the trial's outlines,
+advances, and OpenType positioning exactly, under the normal family name.
 
-| Glyph group | Uniform X/Y scale | Y shift |
-|---|---:|---:|
-| Hangul and Jamo, including their GSUB alternates | 0.945175439 | +49.421052632 |
-| Latin and all remaining glyphs | 0.970764122 | +25.239867167 |
+At UPM 1000:
 
-Both axes use the same factor, preserving the approved glyph aspect ratios.
-Advances, kerning, mark anchors, and hint zones follow the corresponding scale.
-The final `hhea` and `OS/2` typo metrics are **952 / −241 / 0**
-(ascender / descender / line gap), with `USE_TYPO_METRICS` enabled. Windows
-clipping bounds include all ink; cap/x-height metadata follows the transformed
-outlines. Horizontal `BASE` entries use the Roman baseline at zero. Cmap,
-GSUB substitutions, style linking, and the existing release version are kept.
+- Restore Hangul to NanumSquare's original aspect ratio, with a final **94.5175%
+  scale on both axes**. Preserve the preceding release's Hangul Y positions.
+  Set syllable advances to **865**, centering the additional space around each
+  source weight's scaled sidebearings, including synthetic CJK weight steps.
+- Apply the approved additional Latin X/Y scale **0.955871537** and Y shift
+  **+42** after the script-size pass. Regular's `H` spans Y **42–710**.
+- Set shared non-CJK advances, except figures, to the measured Apple SD Gothic
+  Neo Regular values. Recenter glyphs and attachment anchors together; retain
+  native Montserrat kerning and ligatures.
+- Use **528-unit tabular figures by default** in every style. `pnum` selects
+  proportional figures; `tnum` restores the default; `onum` retains tabular
+  spacing unless combined with `pnum`. Proportional figure spacing follows Neo's
+  per-digit whitespace adjusted for each style's Latin whitespace density.
+  For italics, measure density without the slant so overhang is not mistaken
+  for tighter spacing. Check actual ink clearance after shaping.
+- Use Neo's **900 / −300 / 0** ascender, descender, and line gap, with
+  `USE_TYPO_METRICS` enabled and Neo-compatible horizontal/vertical `BASE`
+  coordinates. Preserve safe Windows clipping bounds.
+- Calculate italic Latin-to-Hangul collision guards from the final geometry.
 
-`scripts/vertical_fit.py` contains the final fit and is called by the
-normal build. It does not depend on another SNU repository or study files.
+The two rounded sizing passes in `scripts/vertical_fit.py` and
+`scripts/neo_fit.py` preserve the approved Regular's integer CFF coordinates.
+The checked-in `config/neo-metrics.json` and `config/neo-baselines.ttx` contain
+reference measurements only. Building the family requires neither Apple font
+files nor the earlier trial OTF. The separate Mac-trial build path is retired.
+Each OTF has a companion JSON recording the applied fit and figure advances.
+The profile also records the approved Regular's outline/advance fingerprint;
+verification detects any geometry drift without requiring the trial file.
+Intermediate FontForge export flags are explicit so a previous style's rounded
+export cannot change the next style's intermediate outlines.
+
+`make verify` checks all 16 styles, including naming, glyph coverage, kerning,
+figure substitutions, reference advances, baseline metrics, numeric ink
+clearance, combining marks, and final italic guards. `make distribution` also
+checks every glyph for integer outline coordinates before creating the ZIP.
+Matching advances does not imply identical shaped text widths: Montserrat's
+kerning and letter shapes remain distinct. Pages rendering must be checked on
+macOS with the actual paragraph settings.
+
+With the local reference collection in `../references/`, render the Regular
+comparison and all 16 styles with:
+
+```sh
+typst compile --font-path instance_otf --font-path ../references \
+  proof/neo-fit-proof.typ proof/SNUEdge-Neo-Proof.pdf
+```
 
 ## Printing compatibility
 
@@ -182,9 +215,10 @@ edge_gap = 0.92 * (contour_recession + q * bbox_gap)
 bbox_gap = RSB(left) + LSB(right) + native_kern
 ```
 
-The selected proportional model is part of the production font build.
-Montserrat text outlines are scaled to 92% width; sidebearings and native
-kerning are scaled by `0.92 * 0.88 = 0.8096`. The original Montserrat GPOS/GSUB tables and
+The proportional model is the initial production design pass.
+Montserrat text outlines are scaled to 92% width; initial sidebearings and
+native kerning use `0.92 * 0.88 = 0.8096`. The final Neo fit replaces shared
+advances and figure spacing with the policy described above. The original Montserrat GPOS/GSUB tables and
 transformed mark anchors are retained, so ligatures, combining-mark attachment,
 and native pair kerning remain available in the packaged OTFs.
 
@@ -192,15 +226,15 @@ The finalizer imports the native `kern` lookups and GDEF mark filtering sets
 directly from the instantiated Montserrat source after FontForge merging.
 This avoids FontForge's corruption of the large class-kerning coverage during
 OTF export and loss of mark filtering sets during merging. Transformed mark
-anchors stay in place; numeral remapping, kerning scaling, the italic guard,
-and the final uniform fit run after the import. The family verifier checks
+anchors stay in place; kerning scaling, the final Neo fit, numeral remapping,
+and the italic guard run after the import. The family verifier checks
 actual HarfBuzz kerning for `AV`, `To`, `WA`, `Yo`, `LT`, and `PA` in every style.
 
 ### Numeral Spacing
 
 SNU Edge uses tabular lining figures by default. The transformed Montserrat
 tabular lining and oldstyle sets are recentered in one shared advance-width
-cell for every style and posture. Enable the OpenType `pnum` feature when
+**528-unit** cell for every style and posture. Enable the OpenType `pnum` feature when
 proportional figures are preferred; `tnum` explicitly restores the default
 tabular figures. Decimal points and commas retain their natural fixed widths,
 and fraction, numerator, denominator, superior, and subscript substitutions
@@ -273,12 +307,13 @@ weight sources:
 
 This produces 16 OTF files in total.
 
-Every font reports version `0.6.3` in its OpenType name records and `0.603` in
+Every font reports version `0.6.4` in its OpenType name records and `0.604` in
 the numeric `head.fontRevision` field.
 
 ## Build Details
 
-The following design settings precede the final uniform fit described above.
+The following design settings precede the two rounded sizing passes described
+above. They are intermediate values; final advances follow the Neo profile.
 
 Default CJK geometry settings:
 
@@ -287,7 +322,8 @@ Default CJK geometry settings:
 - Hangul vertical scale: `1.0`
 - Hangul baseline shift: `+19.386` units. This is the adopted
   Original:Appendard 2:1 baseline adjustment with full optical-size
-  restoration; Hangul width and advance remain unchanged.
+  restoration. The final Neo pass restores the Hangul X/Y ratio and sets
+  syllable advances to 865.
 
 Default Montserrat settings selected by the proofs and raster audits:
 
@@ -366,16 +402,16 @@ make distribution SOURCE_DIR=path/to/NanumSquare/fonts BUILD_FLAGS=--no-download
 The repository includes a GitHub Actions workflow at
 `.github/workflows/build-package.yml`. It runs on pushes, pull requests, tag
 pushes matching `v*`, and manual dispatches. The workflow installs FontForge,
-runs the unit tests, builds all 16 OTF files, creates `dist/SNUEdge-0.6.3.zip`,
+runs the unit tests, builds all 16 OTF files, creates `dist/SNUEdge-0.6.4.zip`,
 verifies the package, and uploads it as a workflow artifact. When the workflow
 is triggered by a tag matching `v*`, it also publishes a GitHub Release and
-attaches `SNUEdge-0.6.3.zip` as a release asset.
+attaches `SNUEdge-0.6.4.zip` as a release asset.
 
 Create and push a release tag:
 
 ```sh
-git tag v0.6.3
-git push origin v0.6.3
+git tag v0.6.4
+git push origin v0.6.4
 ```
 
 Reusing an existing release tag is intentionally treated as an error. Use a new
@@ -391,7 +427,11 @@ scripts/package_distribution.py  Flat OTF-and-license distribution builder
 scripts/build_v1_reference.py  Proof-only historical v1 family builder
 scripts/fetch_montserrat.py  Pinned Montserrat downloader and verifier
 scripts/add_italic_cjk_guard.py  Reusable italic Latin-to-Hangul guard logic
-scripts/finalize_snu_edge.py  Production kerning and italic guard finalizer
+scripts/finalize_snu_edge.py  Production kerning, fitting, and guard finalizer
+scripts/neo_fit.py           Approved Neo-compatible final geometry and spacing
+scripts/verify_neo_fit.py    Final metrics, figures, and ink-clearance audit
+config/neo-metrics.json     Measured Neo Regular spacing profile
+config/neo-baselines.ttx     Measured horizontal and vertical baseline coordinates
 scripts/verify_snu_edge.py  Complete production family verifier
 scripts/audit_h_stroke_weights.py  Raster H crossbar weight audit generator
 scripts/audit_montserrat_spacing.py  Full pair-spacing audit generator
